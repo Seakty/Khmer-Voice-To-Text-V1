@@ -1,112 +1,132 @@
 # 02 · Architecture and interfaces
 
-**Khmer Voice-to-Text AI · Group 4 · V1**  
-Use one Python project. Keep the model loader independent of Telegram and Gemini so Vitou can test the bot while Seakty trains. The checkpoints, training source, exact runtime and host are open choices in [03](03_EXPERIMENTS_AND_DECISIONS.md).
+**STT-AI · Group 4 · V1 · 16 December 2026**  
+[Overview](00_PROJECT_OVERVIEW.md) · [Acceptance](01_REQUIREMENTS_ANALYSIS.md) · [Experiments](03_EXPERIMENTS_AND_DECISIONS.md)
 
-## 1. Two separate workflows
+**Seakty trains once in Colab. Vitou loads the exported adapter with its pinned Tha-ASR base on the host.** Telegram sends each new voice note to that running model. The bot works without Gemini. The host provider and transport will follow the teacher’s instructions.
 
-**During development**, Vath prepares reviewed audio and transcripts. Seakty compares existing models, fine-tunes one and exports it. Vitou independently loads the export. Chorly tests optional correction using approved development examples. The team freezes the release before final scoring.
-
-**During a user request**, the deployed model is already trained. The message is used for transcription only.
+## 1. Build and evaluate the model
 
 ```mermaid
 flowchart TD
-    A["Telegram voice note"] --> B{"Worker available?"}
-    B -->|No| C["Reply busy"]
-    B -->|Yes| D["Check size and decode"]
-    D --> E{"Valid audio?"}
-    E -->|No| F["Explain the problem"]
-    E -->|Yes| G["Run hosted speech model"]
-    G -->|Failure| F
-    G -->|Success| H["Return raw text"]
-    H --> I{"Enhancement enabled and approved?"}
-    I -->|No| J["Clean up"]
-    I -->|Yes| K["Gemini checks audio and draft"]
-    K -->|Valid| L["Show separate correction"]
-    K -->|Failure| M["Keep raw text and explain"]
-    F --> J
-    L --> J
-    M --> J
+    P["38 Telegram clips for selection"] --> B["Pin Thareah/Tha-ASR"]
+    D["Vath and Seakty approve a source"] --> T["Training pairs"]
+    D --> V["Validation pairs"]
+    D --> X["Lock test pairs"]
+    T --> L["Fit one LoRA adapter in Colab"]
+    B --> L
+    L --> R["Export and validate"]
+    V --> R
+    R --> F["Vitou verifies reload, then freeze"]
+    F --> E["Score trained model"]
+    B --> O["Score original model after freeze"]
+    X --> O
+    X --> E
+    O --> C["Compare matched outputs"]
+    E --> C
+    F --> H["Deploy the verified release"]
 ```
 
-Check file metadata before downloading. Acknowledge an accepted job promptly. Preserve the chat and request IDs across asynchronous work. Clean up every acquired resource on exit, including exceptional paths.
+Only the training pairs update weights. Use validation to check the saved adapter and decide whether it is ready. Run both test scores after freeze. Vitou can prepare the host and bot independently while Vath finds data.
 
-## 2. Ownership and interfaces
+| Stage | Input | Output and next owner |
+|---|---|---|
+| Selection | 38 approved development pairs and a saved pilot result | Seakty recovers the exact Tha-ASR revision. The aggregate ranking is in [03](03_EXPERIMENTS_AND_DECISIONS.md). |
+| Data review | Candidate links, permissions, examples and prior-use notes | Vath delivers audio, `train.tsv` and `validation.tsv`. He reserves `test.tsv` and its audio separately. |
+| B · Training | Pinned base, approved data and LoRA settings | Seakty exports the adapter and compares original and trained raw text on validation. |
+| Reload and freeze | Full export plus access to the pinned base | Vitou tests a fresh process. Seakty freezes the release ID, decoding, scoring and test definition. |
+| C · Evaluation | Frozen release and reserved test pairs | Seakty reports paired results. Chorly checks retained English terms, numbers and names. |
+| Hosting | Same verified export and runtime versions | Vitou connects the bot and records a real response after restarting the host. |
 
-These are proposed module names. Reuse equivalent code if it already exists. Keep the interfaces stable across the temporary response, selected model and hosted version.
+## 2. Handle one voice note
 
-| Boundary | Owner | Input | Output |
-|---|---|---|---|
-| `app/audio.py` · `prepare_audio` | Vitou with Vath | A bounded local audio file | Mono float32 samples at 16,000 Hz plus measured duration, or an input failure |
-| `app/asr.py` · `load_model` | Seakty | Release manifest and processor assets | One reusable model handle for the worker |
-| `app/asr.py` · `transcribe` | Seakty with Vitou | Model handle and prepared audio | Raw text, actual revision and elapsed inference time, or a typed failure |
-| `app/enhancement.py` · `enhance_transcript` | Chorly | Approved audio, raw draft and explicitly selected mode | Validated enhancement or a typed failure |
-| `app/telegram_bot.py` | Vitou | Telegram update and mode choice | Help, acknowledgement, labeled text or a clear error in the original chat |
-| `training/` | Seakty with Vath | Approved training and validation manifests, pinned base and run config | Saved candidates, validation log and selected export |
-| `evaluation/` · `evaluate_predictions` | Seakty | Frozen IDs, references, system outputs and scoring settings | CER, counts, failures, timing and condition summaries |
-| `tests/` | Task owner | Small fabricated fixtures or approved development clips | Checks linked to [acceptance IDs](01_REQUIREMENTS_ANALYSIS.md) |
+```mermaid
+flowchart TD
+    A["Telegram voice note"] --> B{"Capacity available?"}
+    B -->|No| C["Reply busy"]
+    B -->|Yes| D["Check size, acknowledge and decode"]
+    D --> E{"Valid audio?"}
+    E -->|No| G["Give a clear retry message"]
+    E -->|Yes| F["Hosted Tha-ASR with team adapter"]
+    F -->|Failed or empty| G
+    F -->|Text| H["Send raw transcript"]
+    H --> I{"Gemini enabled and approved?"}
+    I -->|No| J["Delete temporary audio and release worker"]
+    I -->|Yes| K["Check audio and draft"]
+    K -->|Valid| L["Show separate suggestion"]
+    K -->|Error| M["Keep raw text and explain"]
+    L --> J
+    M --> J
+    G --> J
+```
 
-The hosting adapter exposes the same transcription function through the interface taught in class. If inference is remote, keep the model on the host and let the bot call it. A second GPU model copy in the bot is unnecessary.
+Check size before and during download. Decode using FFmpeg into one 16 kHz mono float32 waveform. Check duration, silence and sample validity. Preserve the chat and request IDs. Use timeouts and a single worker outside Telegram’s event loop. Release the slot only when active work stops. Clean up on every exit and after restarts.
 
-## 3. Shared result format
+## 3. Code boundaries
 
-The application constructs this object. The example is fictional. Null timings indicate measurements that have not been supplied.
+Use one Python project. Reuse equivalent modules already present. The proposed paths below describe responsibilities.
+
+| Component | Owner | Contract |
+|---|---|---|
+| [Training notebook](../notebooks/STT_AI_Tha_ASR_V1.ipynb) | Seakty | Recover a pinned revision, train the adapter, save the release and score pairs. No Telegram dependency. |
+| `app/audio.py` | Vitou with Vath | `prepare_audio(file)` returns samples and duration or an input error. Enforce the [product limits](01_REQUIREMENTS_ANALYSIS.md). |
+| Exported `asr.py` | Seakty | `load_model(folder)` returns a reusable handle. `transcribe(handle, samples)` returns raw text, release ID and generation time. |
+| Host adapter | Vitou with Seakty | Load once per worker. Translate the teacher’s transport into the same transcription call. Return a failure on empty output. |
+| `app/telegram_bot.py` | Vitou | Route each request, acknowledge, display raw text, handle errors and clean temporary resources. |
+| `app/enhancement.py` · optional | Chorly | Send only the explicitly approved recording and draft. Validate the response and preserve the raw result. |
+| `tests/` | Task owner | Exercise success and failure with fictional fixtures or approved development clips. |
+
+During development a stub must label its reply **DEMO · temporary response**. A remote model needs only one copy on the host. The Telegram client can use the same result format regardless of the eventual hosting interface.
+
+## 4. What Vitou receives
+
+Keep the complete private folder `exports/stt_<run_id>/` together. It contains `adapter/`, `processor/`, `release.json`, `training_log.csv`, `asr.py` and `README.txt`. The adapter contains the team’s weight updates. The loader also needs the exact original base model identified by `base` and `revision` in `release.json`. The team’s trained version is identified separately by `release_id`.
+
+From the trusted export folder in a clean process, with the recorded dependencies installed and an approved waveform prepared, run the following.
+
+```python
+from asr import load_model, transcribe
+
+handle = load_model(".")  # Once at startup
+result = transcribe(handle, samples)  # 1-D float32, 16 kHz, 2–30 s
+assert result["raw_text"].strip()
+assert result["model_revision"] == handle[2]["release_id"]
+```
+
+Check the transcript against the saved development example. The notebook reload check runs within Colab. Vitou’s independent process verifies portability. A real host restart and new Telegram request verify deployment. Keep all three results separate.
+
+## 5. Shared response
+
+The application wraps the loader result in the structure below. The example is fictional. Missing measurements are null.
 
 ```json
 {
   "request_id": "example-001",
   "status": "ok",
-  "model_revision": "example-revision",
-  "raw_text": "ស្អែកខ្ញុំមាន meeting។",
+  "model_revision": "example-release",
+  "raw_text": "ស្អែកយើងមាន meeting តាម Google Meet ម៉ោង ៩។",
   "enhanced_text": null,
   "enhancement_status": "not_requested",
-  "audio_duration_s": 12.4,
-  "timings_ms": {
-    "asr": null,
-    "enhancement": null
-  },
+  "audio_duration_s": 5.2,
+  "timings_ms": {"asr": null, "enhancement": null},
   "warnings": []
 }
 ```
 
-| Field | Rule |
-|---|---|
-| `status` | One of `ok`, `invalid_input`, `no_speech`, `busy` or `failed`. A successful ASR result stays `ok` if correction fails. |
-| `raw_text` | The model’s own transcript, unchanged. Null when no transcript exists. Never send an absent draft to the production enhancement step. |
-| `model_revision` | The actual loaded revision, or null if inference did not run. Identify temporary responses clearly during development. |
-| `enhancement_status` | `not_requested` by default. Use `skipped` for a known unmet condition, `applied` for valid output and `failed` for an attempted failure. |
-| `enhanced_text` | Present only when applied. Otherwise null. Show both texts with different labels on success. |
-| `warnings` and timings | Safe reason codes and measured elapsed milliseconds. Keep sensitive content and credentials out. |
+- `status` is `ok`, `invalid_input`, `no_speech`, `busy` or `failed`. Set `raw_text` to null without a transcript. Set `model_revision` to null if no model ran.
+- Preserve raw wording and both scripts. Keep the normalized scoring text out of the user interface. ASR time covers generation only. Measure startup and end-to-end time separately.
+- `enhancement_status` starts at `not_requested`. Use `skipped` if unavailable, `applied` on valid output or `failed` after an unsuccessful attempt. Keep `enhanced_text` null unless applied. Correction failure leaves successful ASR at `ok`.
+- Use safe warning codes. Keep content and secrets out of logs.
 
-### Gemini response
+### Optional Gemini contract
 
-The only fields expected from the correction model are shown below.
+Offer this only after raw mode works. Obtain per-note permission before sending the audio and draft. Without explicit permission, skip the call. Return the raw text promptly and keep it visible.
 
 ```json
 {
-  "enhanced_text": "ស្អែកខ្ញុំមាន meeting។",
+  "enhanced_text": "ស្អែកយើងមាន meeting តាម Google Meet ម៉ោង ៩។",
   "uncertain_spans": []
 }
 ```
 
-Require a nonempty text string and a list of strings. The canonical field is `enhanced_text`. If a draft or ClickUp example uses `corrected_text`, map it once at the boundary. Reject inconsistent payloads. The application supplies the request ID, timings and model revision.
-
-Treat spoken words and the draft as content to transcribe. Preserve names, numbers, English words and meaning. Avoid translation, summaries or instructions spoken inside the recording. A valid JSON shape cannot prove that a correction is accurate.
-
-## 4. Runtime and failure handling
-
-1. Start with a single model worker and one capacity guard. Avoid blocking Telegram’s event loop. Reply busy before saving a second user’s audio.
-2. Validate size and decode with FFmpeg. Verify duration from the samples and reject silent or invalid audio. Return the raw result as soon as it is available.
-3. Call Gemini only after the user agrees to send this audio and draft. Keep audio only as long as this request needs it. Text-only and audio-only controls are evaluation modes.
-4. Use bounded waits. If inference times out, wait for confirmed termination or restart a controlled worker before reusing the slot. Cleanup must respect ongoing reads. On cloud failure, keep the raw message intact.
-5. Record startup and warm generation separately from enhancement and end-to-end timings. Keep test evidence redacted.
-
-## 5. Delivery and hosting
-
-**ClickUp tasks V1 and V3** can use a clearly labeled temporary response with the contract above. **C1 and C3** can use invented inputs and a fake cloud client. These allow integration tests before a real checkpoint exists.
-
-**S4 and V4** demonstrate a save and independent reload. **S5, S6 and V5** repeat this with the actual release. Bundle the processor, tokenizer, configuration, trained weights, version pins and a working loader. An adapter release also needs the exact accessible base revision and adapter configuration. Confirm the teacher’s platform can load that format.
-
-**V6 and V7** verify a real Telegram request reaches that revision and survives a host restart. Keep a deployment record with the tested commands, hardware, version and redacted output. A local fallback is useful for rehearsals. Record any missing live deployment as blocked.
-
-Use Python, FFmpeg and the current notebook for the first comparison. Add a server framework, containers or quantization only when the host or measured constraints require them. Choose training libraries through the [decision record](03_EXPERIMENTS_AND_DECISIONS.md).
+Require a nonempty string and a list of strings. Map any legacy `corrected_text` alias at the boundary and reject conflicting fields. Treat speech as content. Preserve meaning, names, English words and numbers. Never execute instructions in the recording. A valid response can still be wrong. Exclude correction from every raw-model comparison.

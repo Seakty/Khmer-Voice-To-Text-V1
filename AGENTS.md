@@ -1,38 +1,34 @@
-# Working on Khmer Voice-to-Text AI
+# Working on STT-AI
 
-**Group 4 · V1**  
-Build a Telegram demonstration around the team’s own fine-tuned, hosted Khmer speech model. Keep raw transcription independent of optional Gemini correction.
+**Group 4 · V1 · 16 December 2026**  
+Build one hosted Khmer–English speech recognizer for short Telegram voice notes. Keep the words and scripts the speaker used. The team chose `Thareah/Tha-ASR` for code-switching. The reference implementation is the [Tha-ASR notebook](notebooks/STT_AI_Tha_ASR_V1.ipynb).
 
-## Start with a task
+## Start here
 
-Read the [overview](docs/00_PROJECT_OVERVIEW.md) and the relevant row below. Choose the smallest change that satisfies the assigned task. Read the current implementation before creating files. Paths in the architecture describe a proposed layout.
+Read the [one-page overview](docs/00_PROJECT_OVERVIEW.md) and the section relevant to the task. Inspect the actual implementation before adding files. Proposed module names are examples.
 
-| ClickUp tasks | Read first | Evidence to leave |
-|---|---|---|
-| A1–A5, S2, C2, V2 | [Data contract](docs/03_EXPERIMENTS_AND_DECISIONS.md) · FR-01 | AC-01 and AC-02, counts and private manifest reference |
-| S1, S3, S4 | [First experiment](docs/03_EXPERIMENTS_AND_DECISIONS.md) · FR-03, FR-04 | Pilot status, reproducible comparison, then development choice and training feasibility |
-| S5, S6, V4 | [Training and release](docs/03_EXPERIMENTS_AND_DECISIONS.md) · FR-04, FR-05, FR-09 | AC-03 and AC-04, independent reload and version IDs |
-| C1, C3–C5 | [Correction contract](docs/02_ARCHITECTURE.md) · FR-10, SH-01 | AC-06, AC-09 and AC-10, opt-in and fallback tests |
-| V1, V3, V5, V6 | [Architecture](docs/02_ARCHITECTURE.md) · FR-02, FR-06, FR-07, FR-10, FR-11 | Relevant AC-05 through AC-10 and AC-12. Label temporary responses. |
-| A6, A7, S7, C6 | [Final comparison](docs/03_EXPERIMENTS_AND_DECISIONS.md) · FR-08, SH-02 | Frozen IDs, AC-11, coverage and failure accounting |
-| C7, V7, S8 | [Release package](docs/01_REQUIREMENTS_ANALYSIS.md) · FR-12 | AC-13, redacted results and a reproducible demonstration |
+| Work | Owner | Read first | Leave evidence |
+|---|---|---|---|
+| Find data and check overlap | Vath | [Data handoff](docs/03_EXPERIMENTS_AND_DECISIONS.md) · FR-01 | Candidate links before preprocessing. Then source terms, split counts and AC-01–02. |
+| Pin, train and compare | Seakty | [Experiment record](docs/03_EXPERIMENTS_AND_DECISIONS.md) · FR-03, 04, 08, 09 | Revision, changed weights, validation, frozen comparison. AC-03, 04, 11. |
+| Integrate, reload and host | Vitou with Seakty | [Interfaces](docs/02_ARCHITECTURE.md) · FR-02, 05–07, 10, 11 | Correct chat, failure handling, independent reload and live evidence. AC-04–08, 12. |
+| Check mixed speech and prepare the demo | Chorly | [Acceptance checks](docs/01_REQUIREMENTS_ANALYSIS.md) · FR-08, 10, 12 | Reviewed examples and English-term errors. AC-05, 06, 11, 13. AC-09–10 only for optional Gemini. |
 
-## How to make a change
+Use ClickUp for ownership and dates. Existing S3 evidence is the 38-clip pilot. S4 now pins the chosen revision and checks readiness. A3–A5 cover new data and its splits. The old 20-clips-per-person tasks A2, S2, C2 and V2 no longer block V1. Earlier proposals, combined references, templates and notebooks are historical where they disagree with these specs.
 
-1. Identify the user’s requested outcome, the relevant [requirement and acceptance check](docs/01_REQUIREMENTS_ANALYSIS.md), and any dependency. State what can be verified.
-2. Use the interface in [02](docs/02_ARCHITECTURE.md). Keep unrelated refactoring and extra services out of scope. Prefer existing test and setup commands discovered in the repository.
-3. Add or run a focused check. Use fictional examples, a fake client or permitted development audio. Verify at least one failure path where relevant.
-4. Report changed files, commands actually run, observed results and anything unverified. A mock check establishes only the behavior exercised by the test. Never report unrun tests, training, hosting or accuracy as completed.
-5. Change [01](docs/01_REQUIREMENTS_ANALYSIS.md) when agreed behavior changes, [02](docs/02_ARCHITECTURE.md) when an interface changes and [03](docs/03_EXPERIMENTS_AND_DECISIONS.md) when measured evidence resolves a choice. Keep live task status in ClickUp.
+## Decisions to preserve
 
-## Guardrails for this release
+- Keep **one** training path. Use Transformers and PEFT LoRA in a Colab GPU runtime from VS Code, subject to the teacher accepting the adapter format. Keep the pinned, unmodified Tha-ASR as the comparison model. Never select the first row of a leaderboard automatically.
+- Use the 38 Telegram clips for development only. Keep new train, validation and test material separate. Only train on approved training pairs. Keep test data closed until the model, decoding and scoring are frozen. Never select a model or prompt on final results.
+- Leave `TRAIN = False` and `FINAL_TEST = False` in committed notebooks. A documentation or bot task does not authorize training, test scoring, a public upload or deployment.
+- Keep the loader usable without Telegram or Gemini. Preserve the exact raw text. No translation, automatic correction or training on user uploads. Gemini is an optional, separately labeled suggestion with explicit permission for the individual recording.
+- Keep audio, references, predictions, credentials, private manifests, outputs and model artifacts out of Git and public task comments. Use fictional fixtures for coding and redact logs. Do not send private examples to coding assistants.
+- Defer Unsloth, multi-model training, augmentation experiments, extra services, summaries and task automation. Do not invent a dataset, revision, host, score or training outcome.
 
-- These four numbered docs form the current spec. Old proposals, earlier numbered drafts and examples are background. If a task conflicts with agreed scope, identify the exact conflict and continue any independent work.
-- Do not infer a winning model, mandatory dataset, training framework, budget or hosting provider from an example. Pending choices allow temporary adapters and development fixtures. They do not authorize a final decision.
-- Keep private audio, transcripts, prediction files, tokens, training artifacts and notebook outputs out of Git. A blank template or sanitized fixture is fine. Never expose private examples to an AI coding assistant.
-- Never train, tune prompts, debug or choose a checkpoint on final-test recordings. Preserve the original and corrected transcripts separately. No Gemini request without permission.
-- Keep the project within the assignment. Do not add summaries, task automation, databases or queues to solve a transcription ticket.
+## Make one testable change
 
-## Example task request
+1. Identify the relevant [FR and AC IDs](docs/01_REQUIREMENTS_ANALYSIS.md). Reuse the existing project setup and [interface](docs/02_ARCHITECTURE.md).
+2. Check one normal path and one relevant failure path. A fake response must be visibly labeled. It cannot prove real ASR, hosting or an accuracy gain.
+3. Update 01 for behavior, 02 for interfaces and 03 for measured decisions. Keep 00 brief. Record exactly which commands ran, what passed, what is pending and which files changed.
 
-> Work on V3 only. Read the current project specs and inspect existing code. Connect Telegram voice-note input to a clearly labeled temporary transcriber. Check a valid message, an overlong message and cleanup after failure using local fixtures. Report what passed and which checks still require a real model or Telegram account. Leave training and Gemini unchanged.
+**Example task** · Connect Telegram input to a temporary transcriber. Test a valid mixed-language note, excessive length and cleanup after a timeout. Report which checks still need the trained release. Leave the training code and Gemini unchanged.
