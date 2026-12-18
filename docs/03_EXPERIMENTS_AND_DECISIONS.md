@@ -1,120 +1,131 @@
 # 03 · Experiments and decisions
 
-**Khmer Voice-to-Text AI · Group 4 · Starting record, 12 December 2026**  
-This is the place to update as results arrive. A dash means no measurement has been recorded. Replace a pending choice only when the named evidence exists. Keep private records in restricted storage and use redacted run IDs here.
+**STT-AI · Group 4 · V1 · 16 December 2026**  
+[Overview](00_PROJECT_OVERVIEW.md) · [Requirements](01_REQUIREMENTS_ANALYSIS.md) · [Architecture](02_ARCHITECTURE.md)
 
-## 1. What is decided
+**Decision** · Fine-tune **`Thareah/Tha-ASR`** once for Khmer–English voice notes. The immediate task is to find approved, transcribed speech that resembles real conversations. Vath sends links to Seakty **before preprocessing**.
 
-The team will fine-tune one speech recognition model, keep its unmodified parent for comparison, export it, verify the reload and demonstrate the trained model through Telegram and the teacher’s host. Raw transcription must work independently. Optional Gemini correction has its own comparison.
+**Question for the final experiment** · Compared with the same Tha-ASR revision before training, does our adapter reduce character errors and preserve English words inside Khmer speech?
 
-**The first benchmark answers which candidates to investigate.** It cannot tell us what training data will work best, whether LoRA meets the rubric, whether Unsloth will help, or whether our training improved anything.
+## 1. Decision log
 
-| Decision | Current status | Who updates it and what resolves it |
+| ID | Status | Decision or evidence needed |
 |---|---|---|
-| D1 · Assignment constraints | Open | Seakty records the teacher’s answer on LoRA versus full training, whether team recordings must train the model, deadline and rubric. Vitou records the hosting interface. |
-| D2 · Pilot shortlist | Pending S1 and S3 | Seakty fills the table below from the older Telegram clips and lists up to two promising candidates. |
-| D3 · Data | Pending A3–A5 | Vath records approved corpus, terms, revision, hours, fixed splits, overlap risks, exclusions and actual team counts. |
-| D4 · Starting checkpoint | Pending S4 | Seakty records the exact repository and revision after the new development comparison and a successful training and reload check. |
-| D5 · Training recipe | Pending S4 and S5 | Seakty records the accepted method, environment, trainable parameters, run settings, validation outcome and selected export. |
-| D6 · Release | Pending S6, C5, V5 and V6 | Record chosen model and processor IDs, host, preprocessing, decoding, scoring code, enhancement status, prompts and timeouts. Freeze before A7. |
-| D7 · Findings | Pending S7 and optional C6 | Record paired scores and coverage, whether training helped, remaining issues and verified hosting evidence. |
+| D1 · Course | Confirmed goal | Fine-tune and host the team’s model. Seakty confirms the teacher accepts LoRA. Vitou confirms how the teaching platform loads the base and adapter. |
+| D2 · Pilot | Four results reported | 38 Telegram recordings used for development. Confirm the 38 matches and permissions. Save the run ID and hardware privately. |
+| D3 · Dataset | Open · Vath | Find one suitable source, verify permitted uses and exposure, agree on reviewed splits and send counts. No mandatory new collection round. |
+| D4 · Model | Selected · Seakty | Tha-ASR for mixed speech. Recover the exact commit from the saved pilot. PhanithLIM remains the aggregate pilot leader. |
+| D5 · Training | Planned | One LoRA run in Colab with Transformers and PEFT. No measured training outcome yet. Defer Unsloth and augmentation comparisons. |
+| D6 · Release | Pending | Verify the exported loader independently. Freeze release, preprocessing, decoding, evaluator and held-out IDs. Record host and optional Gemini status separately. |
+| D7 · Findings | Pending | Compare the original and trained release on matched test inputs. Verify a live Telegram request after restart. Report gains, regressions and missing evidence. |
 
-If a decision changes, record the date, owner, previous choice, new choice, reason and affected runs. Keep prior measurements linked to their original configurations.
+Keep prior experimental results under their original settings. Record a date, owner, reason and affected run IDs whenever a decision changes. Use only redacted identifiers here.
 
-## 2. First experiment · Seakty
+## 2. Pilot results and selection
 
-Use `Khmer_ASR_Telegram_Benchmark.ipynb`. It compares existing models and does no training. The first run uses up to 33 older, approved Telegram messages. Exclude known training overlaps and flag uncertain history. Preserve each original filename. Match it to the correct human transcript with `filename` and `transcript` in XLSX, CSV or TSV.
+Seakty supplied these figures from the first Fast Track run. Four checkpoints produced results on the same reported count. Generation time is the **total for 38 clips**. GPU memory is peak allocated MiB. Neither number measures deployed bot performance.
 
-1. **S1.** Check the pairs, listen to examples and run the three-clip setup test with the original Whisper-small. A working setup says nothing about the winner.
-2. **S3.** Run all five on the same eligible pairs. Save the private results ZIP. Check `khmer_status.csv` first. Fill the table from `condition=ALL` in `khmer_summary.csv`. Only compare complete runs with the same clips and count.
-3. Review the private predictions for wrong times, names, numbers, English terms and possible truncation. A failed load is a compatibility issue. Preserve the error and leave the score blank.
-4. **S4.** Repeat the comparison separately on the reviewed new development recordings. Keep both result folders. The notebook reuses its download filename. Preserve checkpoint revisions so a changed download does not confound the comparison.
+| Checkpoint | Clips | Norm. CER % ↓ | Raw CER % ↓ | Total s | Peak MiB | Blanks | Old length flags |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `PhanithLIM/whisper-small-aug-28-april-lightning-v1` | 38 | **31.46** | 32.99 | 42.43 | 772 | 0 | 0 |
+| **`Thareah/Tha-ASR`** | 38 | 31.69 | **32.97** | 43.46 | 780 | 0 | 4 |
+| `sengtha/whisper-base-khmer` | 38 | 43.41 | 44.39 | **23.61** | **254** | 0 | 0 |
+| `openai/whisper-small` | 38 | 148.17 | 253.71 | 64.22 | 781 | 0 | 38 |
+| `seanghay/whisper-small-khmer-v2` | — | — | — | — | — | — | — |
 
-| Exact candidate | Completed / eligible | Normalized CER % | Raw CER % | Median generation s | Peak GPU MiB | Status |
-|---|---|---|---|---|---|---|
-| `seanghay/whisper-small-khmer-v2` | — | — | — | — | — | Pending |
-| `PhanithLIM/whisper-small-aug-28-april-lightning-v1` | — | — | — | — | — | Pending |
-| `Thareah/Tha-ASR` | — | — | — | — | — | Pending |
-| `sengtha/whisper-base-khmer` | — | — | — | — | — | Pending |
-| `openai/whisper-small` | — | — | — | — | — | Pending |
+**Why Tha-ASR?** Its normalized CER was 0.23 percentage points above PhanithLIM and its raw CER was 0.02 points lower. The [Tha-ASR model card](https://huggingface.co/Thareah/Tha-ASR) describes additional Khmer–English training on top of [PhanithLIM](https://huggingface.co/PhanithLIM/whisper-small-aug-28-april-lightning-v1). That matches the intended use. The pilot did not report a mixed-only score. We have no measured evidence yet that Tha-ASR handles the team’s English terms better.
 
-This table is for the pilot. Copy it for team development results when available. Keep the environment file with its run to identify revisions, hardware and manifest hash.
+- The initial estimate was 33 clips. Verify the 38 actual pairs against the ZIP and sheet. Correct any mismatch and label any rerun separately. Use the pilot for selection, debugging and approved demos only.
+- Seanghay has no reported score. Check the original `status.csv` if needed. Leave it unranked. Repeating a five-model benchmark is outside the core plan.
+- The old notebook flagged whole padded batches. Four flags can arise from one long output. Inspect private predictions for repetition, missing words or numbers. Flags alone cannot establish truncation. CER can exceed 100% when the output adds many characters.
+- Preserve the pilot settings, original ranking, model revisions and private prediction files. The 31.69% pilot score cannot serve as the before score on a different final set.
 
-**Record the outcome here when ready.**
+## 3. Data handoff · Vath
 
-| Evidence to carry forward | Value |
+### Before downloading or preprocessing
+
+Send a short candidate list to Seakty. Start with **natural Khmer–English in the same utterance**, then casual Khmer phone speech. Separate Khmer-only and English-only recordings do not demonstrate switching. If only monolingual sources are available, agree on the narrower goal before training and state the limitation.
+
+| Include with each link | What to check |
 |---|---|
-| S3 · Pilot run ID, eligible count, exclusions and unknown prior exposure | Pending |
-| S3 · Shortlist and reason to retain each candidate | Pending |
-| S4 · Team development run ID, counts, trade-offs and chosen base revision | Pending |
-| S4 · Resource check, changed parameters and save/reload result | Pending |
-| S5 · Training run ID, validation CER, selected export and known limitations | Pending |
-| S6 · Frozen configuration ID, tester and release date | Pending |
+| Source, revision and terms | Access, Colab use, fine-tuning and sharing or hosting the resulting model. Flag anything unclear. |
+| Speech and transcripts | Natural conversation versus scripted or synthetic speech, Latin-script English labels, names, numbers, sample quality and usable hours |
+| Prior exposure | Compare with both model cards. Check repeated text, audio, speakers and related corpora across splits. Mark anything unknown. |
+| Proposed split | Available train, validation and test counts, mixed examples, speakers and any published split boundaries |
 
-**Selection rule.** First check that the candidate can legally be used for the intended work, can be trained with available resources and can be exported and reloaded. Prefer lower normalized CER on the new development set among feasible candidates. If scores are close or disagree with the pilot, inspect important errors, memory and speed. Record the trade-off and uncertainty. A small convenience sample cannot establish the best model for Khmer generally.
+The Tha-ASR card lists sources including `seanghay/km-speech-corpus`, `rinabuoy/khm-asr-open`, FLEURS Khmer and English, MPWT and GRKPP, plus additional speech. A public corpus may overlap earlier training. Check exact splits where possible. The card also describes a constructed code-switch evaluation set. Its score cannot be transferred to conversational Telegram audio.
 
-## 3. Data contract · Vath
+### After choosing a source
 
-| Collection | Planned use | Restriction |
-|---|---|---|
-| Up to 33 older Telegram messages | Preliminary comparison only | Separate from the new team counts, training and final testing |
-| 16 new `team_dev` clips | Choose the starting model, debug integration and develop prompts | Keep speakers separate from final test speakers |
-| 64 new `team_test` clips | Final comparison after freeze | Lock after independent annotation review. Never use for tuning. |
-| Approved public train and validation | Fit weights on training pairs and select trained checkpoints on validation | Preserve published boundaries and record any prior exposure |
-| Separate public test | Compare the original and trained models on another speech source | Report separately. If unsuitable or unavailable, document that gap and limit claims. |
+Keep the working data under **My Drive / STT-AI** in restricted storage. The repository contains only code and redacted results.
 
-Start with one accessible source. Khmer FLEURS, iAny Khmer Voice and DDD or NXKMER are candidates to investigate. Check permissions, quality, training overlap and compute cost before committing. Preserve source revision, sampling seed, exact counts and retained hours. If the teacher requires self-collected training, arrange additional training speakers or revise the split **before training** and preserve an independent final test.
-
-### Collect the new 80
-
-Each of four collectors contributes five recordings in each group. Use `clear_khmer`, `casual_khmer`, `khmer_english` and `mild_noise`. Aim for natural 10–20 second messages, one main speaker per clip. Use the blank `Team_80_New_Recordings.tsv` template.
-
-- Per collector, use one development speaker for one clip per category and two separate test speakers for two clips each per category. Coordinate anonymous IDs across collectors. Exclude any known pilot speakers from the final test.
-- If only four eligible people can record and each makes 20 clips, assign one person to development and three to testing. Update the template and all totals to 20 and 60. Check pilot-speaker overlap before applying this fallback.
-- Vath reviews Seakty’s recordings, Seakty reviews Chorly’s, Chorly reviews Vitou’s, and Vitou reviews Vath’s. Reviewers verify what was said before locking the test set. Keep English words, meaningful repetitions and numbers faithful. Agree on spelling and number conventions. Re-record unintelligible items.
-- Deliver files plus a UTF-8 TSV with one row per clip. No embedded tabs or newlines. Validate each path, decoded duration, stable speaker ID, permissions, reviewer and unique clip ID. Check decoded hashes, repeated content and parent recordings across splits. Augment only training originals.
-
-| TSV columns | Required content for an accepted row |
+| Location | Purpose |
 |---|---|
-| `clip_id`, `audio_path`, `transcript` | Unique ID, relative path under the approved data root, reviewed words |
-| `speaker_id`, `collector`, `reviewed_by` | Stable anonymous speaker ID, collector and different reviewer |
-| `condition`, `split`, `duration_sec`, `source` | One category above, `team_dev` or `team_test`, measured seconds and `team_recording` |
-| `consent_project`, `consent_cloud` | Both explicitly recorded as `yes` or `no`. Only project-approved clips enter the study. Only cloud-approved ones may go to Gemini. |
+| `pilot/` | Existing ZIP plus one UTF-8 CSV, TSV or first-sheet XLSX with `filename` and `transcript`. Preserve original filenames. |
+| `new_data/train.tsv` | Update adapter weights. Use only permitted, reviewed pairs. |
+| `new_data/validation.tsv` | Check before/after performance and decide readiness. |
+| `new_data/test.tsv` | Reserve before training. Vath can deliver it with its audio after freeze. Section C needs both. |
+| `new_data/audio/` | Suggested audio folder. Resolve every path relative to `new_data/`. |
+| `exports/` and `results/` | Private model packages, scores and predictions. Share only the intended release with Vitou. |
 
-The pilot notebook accepts simpler metadata. It cannot replace team review or consent checks. Give development users only the development sheet and its corresponding audio. Never upload the entire 80-row sheet to the pilot notebook.
+Use UTF-8, one row per recording and no embedded tabs or newlines. The first two fields are required. Add stable anonymous `speaker_id` when known. Use `condition` for human-reviewed grouping. Label an utterance `khmer_english` only if both languages are spoken, `khmer` for Khmer alone, or `unknown` if unreviewed. The notebook defaults missing labels to `unknown`.
+
+**Fictional TSV example**
+
+```tsv
+audio_path	transcript	speaker_id	condition
+audio/001.wav	បងជួយ check file នៅក្នុង Google Drive ផង។	spk_01	khmer_english
+audio/002.wav	ស្អែកខ្ញុំទៅសាលា។	spk_02	khmer
+```
+
+- Keep human references faithful to speech. Preserve real repetitions, English spelling, names and numbers. Agree on number conventions before scoring. Prefer short, clear 16 kHz mono PCM WAV clips of 2–30 seconds. Verify exact pairing, duration and approvals.
+- Preserve official splits where applicable. Otherwise split by speaker, for example 80% train, 10% validation and 10% test if feasible. Reserve mixed examples for evaluation. Keep all copies, segments and derivatives of an original together. Never reuse any pilot clip.
+- Audit known speakers and decoded audio hashes against the pilot and all splits. Investigate overlapping speakers and remove affected material without moving test examples into training. Disclose unknown identities, near-duplicates and uncertain prior exposure.
+- Deliver counts, hours, excluded rows and reasons, mixed counts, source revision, split method and any sampling seed. Keep private identifiers and consent records separate. A blank consent column or absent metadata cannot grant permission.
 
 ## 4. Training and release · Seakty and Vitou
 
-- **Prove feasibility.** Run several updates on approved training pairs. Confirm that trainable weights changed, save, reload and transcribe a development clip. Record memory and time. If accepted, LoRA is an option. Transformers with PEFT is a candidate implementation. Try Unsloth only if compatible and worth the remaining time. Measure comparable workloads before claiming a speedup.
-- **Train for real.** Record model and dataset revisions, trainable modules and count, method, seed, learning rate, precision, batch size, accumulation, steps, hardware, versions and validation history. Save recovery checkpoints outside the temporary runtime. Choose by validation CER and inspect development output for collapse.
-- **Freeze.** Vitou reloads the actual export independently. Record the release ID, processor, exact base revision if using adapters, inference settings and versioned evaluator. Freeze correction settings and the eligible subset if included. A7 releases test material only after the relevant choices are fixed. If the host is unavailable, record the blocker and freeze the independently verified portable version for evaluation. Confirm equivalence on the real host once available. If enhancement is deferred, record that and continue with the raw comparison.
+Use [the V1 notebook](../notebooks/STT_AI_Tha_ASR_V1.ipynb) in VS Code with the Colab GPU kernel and Drive mounted. Keep all outputs private.
 
-## 5. Final comparison · S7 and C6
+1. **A · Recover the starting point.** Load the pilot and match the saved Tha-ASR result to its manifest. Record the exact commit. If several runs match, choose the original folder. Do not silently use a newer checkpoint.
+2. **B · Train once.** Confirm acceptable data terms and adapter format. Fill `DATA_SOURCE` with source, revision, usage terms and exposure notes. Set `TRAIN = True` only for the intended run. Check positive updates, finite loss and changed weights. Return the switch to false afterward.
+3. **Validate and reload.** Compare original and trained raw output on validation. Inspect mixed examples privately for losses, repetition and changed numbers. Check the complete export in a new process using the [loader contract](02_ARCHITECTURE.md). Resolve problems on development data.
+4. **Freeze.** Record release ID, base commit, processor, software, data hashes, generation settings, scoring rules and test membership. Vath then releases the reserved set. If the host is pending, preserve the tested package and verify the same release on the real host later.
+5. **C · Score once.** Enable `FINAL_TEST` only after freeze. Use `SAVED_RELEASE` to reconnect to a trained folder. Reuse saved results. Avoid retuning on test errors.
 
-Use a separate final evaluator that accepts the frozen artifacts and test splits. The development notebook screens five candidates and excludes incomplete runs. It does not implement this final experiment.
+| Planned setting | Starting value |
+|---|---|
+| Fine-tuning | Transformers + PEFT LoRA on `q_proj` and `v_proj`, rank 8, alpha 16, dropout 0.05 |
+| Optimization | One epoch, AdamW, learning rate 0.0001, seed 42, microbatch 2, accumulation 4, up to 8 examples per update |
+| Shared decoding | 16 kHz mono, `language="km"`, `task="transcribe"`, one beam, no sampling or timestamps, up to 440 new tokens |
+| Evidence | Record hardware, actual package versions, update and skipped-step counts, training time, trainable parameters, data sizes, validation scores and export ID |
 
-| ID | System | Where to score |
-|---|---|---|
-| E0 | Exact unmodified checkpoint used to start training | Full team test and public test, reported separately |
-| E1 | Selected team-trained checkpoint, raw text | Same IDs as E0 and identical preprocessing and decoding |
-| E2 | Gemini receives the E1 draft alone | Fixed cloud-approved subset |
-| E3 | Gemini receives audio and the same E1 draft | Same subset |
-| E4 | Gemini receives audio alone | Same subset |
+These are starting settings. Use the actual release metadata for reporting. Neither the adapter alone nor a base-model-only response demonstrates the full assignment.
 
-Preselect up to five cloud-approved clips per category before predictions, up to 20 in total. Use the same eligible IDs for E0–E4 in the subset table. Keep the Gemini version and instructions consistent across modes. Never supply reference answers. If permission or access is insufficient, record the smaller set or defer the experiment.
+## 5. Paired evaluation
 
-**Scoring rule aligned to the pilot notebook.** Apply Unicode NFC to both strings. Raw CER counts Unicode code points after NFC. Normalized CER additionally removes whitespace, Unicode format characters (`Cf`) and Unicode punctuation categories (`P*`). Preserve case, digits, scripts and Khmer combining marks. Keep the original text for error analysis. Freeze the exact implementation before scoring.
+**E0** is the unmodified Tha-ASR commit used for training. **E1** is that commit with the reloaded team adapter. Score raw transcripts with identical audio, references, preprocessing, decoding and metric code. Exclude Gemini from both systems.
+
+| Measure | Rule |
+|---|---|
+| Normalized CER · primary | Normalize Unicode to NFC, remove whitespace, format characters (`Cf`) and punctuation (`P*`). Keep case, digits, scripts and combining marks. |
+| Raw CER | Apply NFC only. Count substitutions, deletions and insertions over Unicode code points. |
+| Mixed-language CER | Apply the same formula to all pre-labeled `khmer_english` rows. Report the clip count and unknown labels. If none qualify, report unavailable. |
+| English-term check · Chorly | Before viewing predictions, list the English words or phrases in each mixed reference. Count each occurrence once. Match case-insensitively, in order, ignoring surrounding punctuation. No credit for dropped, translated or misspelled terms. Report retained / expected for each system. Record invented words and number mistakes separately. This is a manual review. |
+| Coverage and time | Report attempts, failed calls, blanks, length warnings and total generation time. Score failed calls as empty text. Keep bot latency separate. |
 
 ```text
-Corpus CER (%) = 100 × sum of character edits across clips / sum of reference characters
-Change in percentage points = E0 CER (%) − E1 CER (%)
+Corpus CER (%) = 100 × sum of edits / sum of reference characters
+Change in percentage points = E0 normalized CER − E1 normalized CER
 ```
 
-For a simple scoring check, one edit across two reference characters and zero edits across eight others gives 1 / 10 = 10% corpus CER. Use the summed counts to avoid giving short clips extra weight. A positive change means fewer errors after training. Count insertions, deletions and substitutions. Report attempted and completed counts. For final E0, E1 and E4 failures use an empty hypothesis for the all-attempted score. For E2 and E3 score the user-visible E1 fallback, report failures and separate successful-only results. Check silence outside CER. Report warm generation time separately from full response time.
+Use totals across clips. A positive change means fewer errors. One edit across ten reference characters gives 10% CER. Never average percentages across clips. Use the same reserved IDs for both systems, including failures.
 
-| Final set | IDs attempted | E0 CER % | E1 CER % | Change in points | Failures and run ID |
-|---|---|---|---|---|---|
-| Team test | — | — | — | — | Pending |
-| Public test | — | — | — | — | Pending |
+| Evidence | Clips | E0 norm. CER % | E1 norm. CER % | Change in points | E0 / E1 English terms retained | Run ID |
+|---|---:|---:|---:|---:|---|---|
+| Validation · all | — | — | — | — | See mixed review | Pending |
+| Validation · mixed | — | — | — | — | — | Pending |
+| Final test · all | — | — | — | — | See mixed review | Pending |
+| Final test · mixed | — | — | — | — | — | Pending |
 
-Add per-condition scores and the optional matched E0–E4 table when measured. Explain gains and regressions. A change after examining final examples makes a new result exploratory unless fresh held-out data is used. Only claim a Year 4 comparison if that exact earlier system was rerun fairly.
+Attach aggregate raw CER, timing and failure counts from the saved comparisons. Record the independent reload tester, release ID, host, restart evidence and demo date. A dash means unmeasured. If only validation exists, report validation only. A public test measures that source. Claim Telegram improvement only with independent Telegram evidence. A comparison with Year 4 requires a matched rerun of that system.

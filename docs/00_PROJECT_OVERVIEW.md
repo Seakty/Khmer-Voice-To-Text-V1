@@ -1,60 +1,52 @@
-# Khmer Voice-to-Text AI
+# STT-AI · Khmer–English voice notes
 
 **Group 4 · Advanced Programming for Data Science · I5-AMS-DAS-B**  
-V1 working specification · 12 December 2026 · Four-week assignment
+V1 · 16 December 2026 · Four-week assignment
 
-**A user sends a short Khmer voice note to Telegram. Our team’s fine-tuned speech model returns the words they spoke.** If the user explicitly agrees, Gemini can listen to the same note and suggest a separate correction.
+**Send the bot a short Telegram voice note. Get back what you said, in both languages.** People often switch between Khmer and English in the same sentence. We want the transcript to preserve that switch, including English names and technical terms.
 
-The course goal is to fine-tune and host our own model. The bot demonstrates that it works. We will measure whether training helps on real phone recordings and whether giving Gemini the audio helps it fix mistakes in the draft.
+> **Example of the intended transcript**  
+> បងជួយ check file នៅក្នុង Google Drive មុន meeting ម៉ោង ៨ ផង។
 
-## What a user sees
+This example is fictional. If the model drops “Drive” or changes the time, we count the mistake even if the rest of the sentence looks good.
 
-Suppose a student says they have a meeting at eight tomorrow morning.
+## Where we are
 
-| What happens | Example text |
-|---|---|
-| The student sends a voice note | ស្អែកខ្ញុំមាន meeting ម៉ោងប្រាំបីព្រឹក។ |
-| The speech model hears seven | ស្អែកខ្ញុំមាន meeting ម៉ោងប្រាំពីរព្រឹក។ |
-| With permission, Gemini suggests eight | ស្អែកខ្ញុំមាន meeting ម៉ោងប្រាំបីព្រឹក។ |
-
-This example is invented. Both versions stay visible because a correction can introduce mistakes too. The extension to the Year 4 idea is testing whether hearing the original audio helps more than editing text alone.
+Seakty compared four models on **38 Telegram recordings**. PhanithLIM had the lowest overall normalized character error rate (31.46%). We chose **[Thareah/Tha-ASR](https://huggingface.co/Thareah/Tha-ASR)** (31.69%) because the scores were close and it was trained for mixed Khmer–English speech. We still need to measure how well it preserves English terms in our own recordings.
 
 ## How we build it
 
 ```mermaid
 flowchart TD
-    P["Up to 33 older messages"] --> B["Compare existing models"]
-    D["16 new development clips"] --> S["Confirm a starting model"]
-    B --> S
-    S --> F["Fine-tune and validate"]
-    T["Separate training and validation data"] --> F
-    F --> R["Export and reload"]
-    R --> H["Connect the host and bot"]
-    H --> L["Freeze settings"]
+    P["38 development clips"] --> S["Select Tha-ASR"]
+    D["Vath reviews new speech data"] --> R["Train and validation sets"]
+    D --> T["Reserve a separate test set"]
+    S --> F["Seakty trains one LoRA adapter"]
+    R --> F
+    F --> L["Validate, reload and freeze"]
     L --> E["Compare original and trained models"]
-    X["64 untouched test clips"] --> E
+    T --> E
+    L --> H["Vitou hosts the trained model"]
+    H --> B["Telegram returns the raw transcript"]
 ```
 
-The counts are targets. A local integration run can proceed while the teacher’s hosting platform is pending. The older messages help us shortlist models. Everyone contributes 20 **new** recordings. We keep final-test speakers separate and open the test set only after the choices are fixed. Validation data helps us choose which trained version to keep.
+The 38 recordings helped us choose the model. Keep them separate from training and final testing. We can start without collecting 20 recordings per member.
 
-## What each person can start now
+## What each person does next
 
-| Person | First ClickUp task | Main handoff |
+| Person | Start now | Hand off |
 |---|---|---|
-| Vath | A1 · Plan speakers, permissions and 80 TSV rows | Reviewed data, protected test split and a usable training source |
-| Seakty | S1 · Check three old recordings, then S3 · compare five models | A trained model, reproducible scores and a working loader |
-| Chorly | C1 · Show a fictional correction and a failure | Optional correction that preserves the raw text, plus comparison results |
-| Vitou | V1 · Initialize the repository and a clearly labeled temporary response | A Telegram bot using the independently reloaded model on the teacher’s host |
+| **Vath** | Send dataset links to Seakty before preprocessing. Prioritize natural Khmer with English words in the same utterance. | Approved audio, split files, source terms and counts |
+| **Seakty** | Recover the exact Tha-ASR revision and review candidates with Vath. | One trained adapter, loader and before/after scores |
+| **Vitou** | Connect the bot to a clearly labeled temporary response. Test invalid inputs. | A fresh-process reload and a live Telegram request to the hosted release |
+| **Chorly** | Prepare mixed-language examples and check names, numbers and English terms in development transcripts. | Error examples and demo slides. Add opt-in Gemini correction only if time permits. |
 
-## What counts as finished
+## What we show in class
 
-The team can show a genuine training run, reload its output in a fresh process, send a voice note to the hosted model and explain the measured change in error rate. A worse result still matters. If real hosting is unavailable, record the blocker and keep the portable package ready.
+1. Show evidence that the team trained its own adapter and reloaded it.
+2. Compare the original and trained Tha-ASR on the same reserved recordings. Show whether English terms survived.
+3. Send a new approved voice note to the bot and identify the trained release that answered.
 
-**Protect the core first.** Defer optional enhancement or optimization if needed. Meeting summaries, task creation, search, long recordings and automatic learning from user uploads are outside V1.
+Report any regression or missing evidence. A local demo is useful for rehearsal. The hosting requirement stays open until the live request works.
 
-## Where to look next
-
-- [01 · Requirements and acceptance](01_REQUIREMENTS_ANALYSIS.md) defines what must work and how to check it.
-- [02 · Architecture and interfaces](02_ARCHITECTURE.md) defines what each part receives and returns.
-- [03 · Experiments and decisions](03_EXPERIMENTS_AND_DECISIONS.md) records what is still open, how to choose and where the evidence belongs.
-- [Repository instructions](../AGENTS.md) map a ClickUp task to a small, testable change.
+[01 · Requirements](01_REQUIREMENTS_ANALYSIS.md) · [02 · Architecture](02_ARCHITECTURE.md) · [03 · Experiments and decisions](03_EXPERIMENTS_AND_DECISIONS.md) · [Coding instructions](../AGENTS.md)
