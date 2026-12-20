@@ -43,7 +43,14 @@ khmer_environment.json
 
 # Private datasets, transcripts, spreadsheets, and archives
 data/*
-!data/templates/
+!data/README.md
+!data/scripts/
+!data/scripts/*.py
+!data/notebooks/
+!data/notebooks/*.ipynb
+!data/metadata/
+data/metadata/*
+!data/metadata/templates/
 *.csv
 *.tsv
 *.xlsx
@@ -55,7 +62,7 @@ data/*
 *.tar
 *.tar.gz
 *.tgz
-!data/templates/**
+!data/metadata/templates/Team_80_New_Recordings.tsv
 !docs/Khmer_ASR_ClickUp_4_Members.csv
 
 # Audio and media recordings
